@@ -1,0 +1,11 @@
+{
+  "name": "محاسبي برو — السهل والشامل",
+  "short_name": "محاسبي برو",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#0f243a",
+  "theme_color": "#0f243a",
+  "dir": "rtl",
+  "lang": "ar",
+  "icons": [{ "src": "./icon.svg", "sizes": "512x512", "type": "image/svg+xml" }]
+}
