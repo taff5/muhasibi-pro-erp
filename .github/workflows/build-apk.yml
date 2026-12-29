@@ -1,0 +1,109 @@
+name: Build Dash Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Prepare www folder automatically
+        run: |
+          mkdir -p www
+          for f in index.html icon.png icon-192.png icon.svg manifest.json sw.js; do
+            if [ -f "$f" ] && [ ! -f "www/$f" ]; then
+              cp "$f" "www/$f"
+            fi
+          done
+          ls -la www
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Install Capacitor & Sync Android Project
+        run: |
+          npm install
+          if [ ! -d "android" ]; then npx cap add android; fi
+          npx cap sync android
+
+      - name: Apply App Logo and Name (داش)
+        run: |
+          python3 -m pip install --quiet Pillow
+          python3 - << 'PYEOF'
+          from pathlib import Path
+          import re
+          from PIL import Image, ImageDraw
+
+          src = Path("www/icon.png")
+          res = Path("android/app/src/main/res")
+
+          if src.exists() and res.exists():
+              im = Image.open(src).convert("RGBA")
+              sizes = {
+                  "mipmap-mdpi": 48,
+                  "mipmap-hdpi": 72,
+                  "mipmap-xhdpi": 96,
+                  "mipmap-xxhdpi": 144,
+                  "mipmap-xxxhdpi": 192,
+              }
+              fg_sizes = {
+                  "mipmap-mdpi": 108,
+                  "mipmap-hdpi": 162,
+                  "mipmap-xhdpi": 216,
+                  "mipmap-xxhdpi": 324,
+                  "mipmap-xxxhdpi": 432,
+              }
+              for folder, sz in sizes.items():
+                  d = res / folder
+                  if not d.exists():
+                      continue
+                  im.resize((sz, sz), Image.LANCZOS).save(d / "ic_launcher.png", "PNG")
+                  mask = Image.new("L", (sz, sz), 0)
+                  ImageDraw.Draw(mask).ellipse((0, 0, sz - 1, sz - 1), fill=255)
+                  rnd = Image.new("RGBA", (sz, sz), (255, 255, 255, 0))
+                  rnd.paste(im.resize((sz, sz), Image.LANCZOS), (0, 0), mask)
+                  rnd.save(d / "ic_launcher_round.png", "PNG")
+              for folder, sz in fg_sizes.items():
+                  d = res / folder
+                  if not d.exists():
+                      continue
+                  fg = Image.new("RGBA", (sz, sz), (255, 255, 255, 255))
+                  inner = im.copy()
+                  inner.thumbnail((int(sz * 0.66), int(sz * 0.66)), Image.LANCZOS)
+                  fg.paste(inner, ((sz - inner.width) // 2, (sz - inner.height) // 2), inner)
+                  fg.save(d / "ic_launcher_foreground.png", "PNG")
+              print("Launcher icons updated successfully!")
+
+          strings_xml = res / "values" / "strings.xml"
+          if strings_xml.exists():
+              txt = strings_xml.read_text(encoding="utf-8")
+              txt = re.sub(r'(<string name="app_name">)(.*?)(</string>)', r'\1داش\3', txt)
+              txt = re.sub(r'(<string name="title_activity_main">)(.*?)(</string>)', r'\1داش\3', txt)
+              strings_xml.write_text(txt, encoding="utf-8")
+              print("App name updated to داش!")
+          PYEOF
+
+      - name: Build Debug APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon || (sleep 10 && ./gradlew assembleDebug --no-daemon --refresh-dependencies)
+
+      - name: Upload APK (Direct Phone Install)
+        uses: actions/upload-artifact@v4
+        with:
+          name: Dash-ERP-APK
+          path: android/app/build/outputs/apk/debug/app-debug.apk
