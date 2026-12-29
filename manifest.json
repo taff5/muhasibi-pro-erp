@@ -1,0 +1,26 @@
+{
+  "name": "داش",
+  "short_name": "داش",
+  "description": "نظام محاسبي متكامل بالقيد المزدوج يعمل بدون إنترنت",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "orientation": "portrait",
+  "dir": "rtl",
+  "lang": "ar",
+  "background_color": "#0f243a",
+  "theme_color": "#0f243a",
+  "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
